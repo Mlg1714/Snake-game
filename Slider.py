@@ -1,5 +1,6 @@
 import pygame
 
+
 class Slider:
     def __init__(self, x, y, breite, hoehe, min_wert=0, max_wert=100, startwert=50):
         """

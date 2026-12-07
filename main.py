@@ -1,10 +1,11 @@
-import random
-import pygame
 import os
+import random
 import sys
-from Slider import Slider
+
+import pygame
 
 import Buttons
+from Slider import Slider
 
 pygame.init()
 pygame.mixer.init()
@@ -185,7 +186,7 @@ while Spiel:
 
     events = pygame.event.get()
     # Hintergrundfarbe Main Menü
-    bildschirm.fill((Schwarz))
+    bildschirm.fill(Schwarz)
 
     # Menüs
     if main_menu == "main": 
@@ -235,8 +236,7 @@ while Spiel:
             main_menu = "game"
         
     elif main_menu == "Game_Over":
-        if frucht_score > highscore:
-            highscore = frucht_score
+        highscore = max(highscore, frucht_score)
         draw_text(str(highscore), font, weiß, mitte_x, 500)
         bildschirm.blit(text_surface_GO, text_rect_GO)
         if neues_spiel_button.draw(bildschirm, events):
@@ -263,10 +263,9 @@ while Spiel:
             if speaker_button.draw(Game, events):
                 Mute_Status = True
                 pygame.mixer.music.pause()
-        elif Mute_Status == True:
-            if mute_button.draw(Game, events):
-                Mute_Status = False
-                pygame.mixer.music.unpause()
+        elif Mute_Status == True and mute_button.draw(Game, events):
+            Mute_Status = False
+            pygame.mixer.music.unpause()
         bildschirm.blit(Game, (0, 0))
 
         # Spiefeld
@@ -324,15 +323,14 @@ while Spiel:
                 letzte_bewegungsrichtung = Richtung
 
             # Collition mit dem Body
-            if Richtung != "Stop":
-                if schlange[0] in schlange[1:]:
-                    main_menu = "Game_Over"
-                    sound_abspielen(gameover)
-                    schlange = [
-                    (start_x, start_y),
-                    (start_x - zellgroesse, start_y),
-                    (start_x - zellgroesse * 2, start_y)]
-                    Richtung = "Stop"
+            if Richtung != "Stop" and schlange[0] in schlange[1:]:
+                main_menu = "Game_Over"
+                sound_abspielen(gameover)
+                schlange = [
+                (start_x, start_y),
+                (start_x - zellgroesse, start_y),
+                (start_x - zellgroesse * 2, start_y)]
+                Richtung = "Stop"
 
         bildschirm.blit(Game, (0, 0))
 
@@ -353,10 +351,8 @@ while Spiel:
     for event in events:
         if main_menu == "settings":
             lautstärke_slider.handle_event(event)
-            if lautstärke_slider.griff_x < mitte_x - 650:
-                lautstärke_slider.griff_x = mitte_x - 650
-            if lautstärke_slider.griff_x > mitte_x + 650:
-                lautstärke_slider.griff_x = mitte_x + 650
+            lautstärke_slider.griff_x = max(lautstärke_slider.griff_x, mitte_x - 650)
+            lautstärke_slider.griff_x = min(lautstärke_slider.griff_x, mitte_x + 650)
         if event.type == Musik_ende:
             next_song()
         if event.type == pygame.KEYDOWN:
