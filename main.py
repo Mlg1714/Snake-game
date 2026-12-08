@@ -1,4 +1,3 @@
-from fileinput import filename
 import os
 import random
 import sys
@@ -207,8 +206,7 @@ def save_highscore(filename, name, score):
     if frucht_scores.get(name, 0) < score:
         frucht_scores[name] = score
         with open(filename, "w") as f:
-            for n, s in sorted(frucht_scores.items(), key=lambda x: x[1], reverse=True):
-                f.write(f"{n} {s}\n")
+            f.writelines(f"{n} {s}\n" for n, s in sorted(frucht_scores.items(), key=lambda x: x[1], reverse=True))
     else:
         return  
 
