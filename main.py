@@ -1,3 +1,4 @@
+from fileinput import filename
 import os
 import random
 import sys
@@ -39,9 +40,10 @@ Wei_pic = pygame.image.load(os.path.join(Bilder_ordner, "weiter.png")).convert_a
 Pau_Pic = pygame.image.load(os.path.join(Bilder_ordner, "pause.png")).convert_alpha()
 
 # Sounds
-essen = pygame.mixer.Sound(os.path.join(Sounds_ordner, "essen.wav"))
-gameover = pygame.mixer.Sound(os.path.join(Sounds_ordner, "gameover.wav"))
-start = pygame.mixer.Sound(os.path.join(Sounds_ordner, "start.wav"))
+essen = pygame.mixer.Sound(os.path.join(Sounds_ordner, "essen.mp3"))
+gameover = pygame.mixer.Sound(os.path.join(Sounds_ordner, "gameover.mp3"))
+start = pygame.mixer.Sound(os.path.join(Sounds_ordner, "start.mp3"))
+high = pygame.mixer.Sound(os.path.join(Sounds_ordner, "highscore.mp3"))
 
 mitte_x = screen_info.current_w // 2
 mitte_y = screen_info.current_h // 2
@@ -144,6 +146,7 @@ main_menu = "Name"
 Pause = True
 Spiel = True
 gespeichert = False
+stop = False
 
 # Spielfeld
 zellgroesse = 40
@@ -187,18 +190,43 @@ def neue_frucht_position():
             return pos_x, pos_y
 frucht_x, frucht_y = neue_frucht_position()
 
-gespeichert = False
-highscore = 0
-highscore_name = ""
 
-if os.path.exists("highscore.txt"):
-    with open("highscore.txt", "r", encoding="utf-8") as datei:
-        zeile = datei.readline().strip()
-    if zeile != "":
-        teile = zeile.split(";")
-        highscore_name = teile[0]
-        highscore = int(teile[1])
+
+def load_highscores(filename):
+    frucht_scores = {}
+    with open(filename, "r") as f:
+        for line in f:
+            parts = line.strip().split()
+            if len(parts) == 2:
+                name, score = parts[0], int(parts[1])
+                frucht_scores[name] = score
+    return frucht_scores
+
+def save_highscore(filename, name, score):
+    frucht_scores = load_highscores(filename)
+    if frucht_scores.get(name, 0) < score:
+        frucht_scores[name] = score
+        with open(filename, "w") as f:
+            for n, s in sorted(frucht_scores.items(), key=lambda x: x[1], reverse=True):
+                f.write(f"{n} {s}\n")
+    else:
+        return  
+
+def get_best_overall(filename):
+    frucht_scores = load_highscores(filename)
+
+    if not frucht_scores:
+        return None, 0
+
+    bester_name = max(frucht_scores, key=frucht_scores.get)
+    bester_score = frucht_scores[bester_name]
+
+    return bester_name, bester_score
+
 frucht_score = 0
+load_highscores("highscore.txt")
+bester_name, highscore = get_best_overall("highscore.txt")
+neuer_rekord = False
 
 # Hauptschleife
 while Spiel:
@@ -214,6 +242,9 @@ while Spiel:
     elif main_menu == "main": 
         bildschirm.blit(text_surface_ST, text_rect_ST)
         if start_button.draw(bildschirm, events):
+            gespeichert = False
+            neuer_rekord = False
+            stop = False
             sound_abspielen(start)
             main_menu = "Game_Modes"
             frucht_x, frucht_y = neue_frucht_position()
@@ -259,19 +290,30 @@ while Spiel:
         if pause_einstellungen_button.draw(bildschirm, events):
             main_menu = "settings"
         if highscore > 0:
-            draw_text("High Score: " + str(highscore), font, Gold, mitte_x + 100, 300)
+            draw_text("High Score: " + str(highscore), font, Gold, mitte_x + 100, 280)
+            draw_text("von " + str(bester_name), font, Gold, mitte_x + 100, 360)
         draw_text("Score:" + str(frucht_score), font, weiß, mitte_x + 100, 600)
+
         
     elif main_menu == "Game_Over":
-        if frucht_score > highscore:
-            highscore = frucht_score
-            with open("highscore.txt", "w", encoding="utf-8") as datei:
-                datei.write(name + ";" + str(highscore) + "\n")
+        if neuer_rekord:
+            draw_text("Neuer High Score: " + str(frucht_score), font, Gold, mitte_x + 50, 400)
+            draw_text("von " + str(bester_name), font, Gold, mitte_x + 50, 500)
+        else:
+            draw_text("High Score: " + str(highscore), font, Gold, mitte_x + 100, 400)
+            draw_text("von " + str(bester_name), font, Gold, mitte_x + 100, 500)
+        draw_text("Score:" + str(frucht_score), font, weiß, mitte_x - 500, 400)
+        if not gespeichert:
+            save_highscore("highscore.txt", name, frucht_score)
+            gespeichert = True
         bildschirm.blit(text_surface_GO, text_rect_GO)
-        draw_text("High Score: " + str(highscore), font, Gold, mitte_x - 250, 300)
-        draw_text("Score:" + str(frucht_score), font, weiß, mitte_x - 250, 400)
+
+        
 
         if neues_spiel_button.draw(bildschirm, events):
+            gespeichert = False
+            neuer_rekord = False
+            stop = False
             sound_abspielen(start)
             main_menu = "game"
             frucht_x, frucht_y = neue_frucht_position()
@@ -289,7 +331,13 @@ while Spiel:
         
         # Hintergrundfarbe Game
         Game.fill(blau)
-
+        if frucht_score > highscore:
+            if stop == False:
+                sound_abspielen(high)
+                stop = True
+            highscore = frucht_score
+            bester_name = name
+            neuer_rekord = True
         # Mute Button
         if Mute_Status == False:
             if speaker_button.draw(Game, events):
@@ -381,7 +429,11 @@ while Spiel:
             (start_x - zellgroesse * 2, start_y)]
             Richtung = "Stop"
 
-        draw_text("Score:" + str(frucht_score), font , weiß, mitte_x - 200, 40)
+        
+        if neuer_rekord:
+            draw_text("High Score: " + str(frucht_score), font, Gold, mitte_x - 300, 30)
+        else:
+            draw_text("Score:" + str(frucht_score), font , weiß, mitte_x - 200, 40)
 
     # Events abfragen (z.B. Fenster schließen)  
     for event in events:
