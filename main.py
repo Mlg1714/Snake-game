@@ -19,6 +19,12 @@ pygame.display.set_caption("Snakegame")
 
 # Icons finden
 ordner = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+if getattr(sys, "frozen", False):
+    basis_ordner = os.path.dirname(sys.executable)
+else:
+    basis_ordner = os.path.dirname(os.path.abspath(__file__))
+
+highscore_datei = os.path.join(basis_ordner, "highscore.txt")
 Bilder_ordner = os.path.join(ordner, "Bilder_ordner")
 Sounds_ordner = os.path.join(ordner, "Sounds")
 Musik_ordner = os.path.join(ordner, "Musik")
@@ -193,12 +199,18 @@ frucht_x, frucht_y = neue_frucht_position()
 
 def load_highscores(filename):
     frucht_scores = {}
+
+    if not os.path.exists(filename):
+        with open(filename, "w") as f:
+            pass
+
     with open(filename, "r") as f:
         for line in f:
             parts = line.strip().split()
             if len(parts) == 2:
                 name, score = parts[0], int(parts[1])
                 frucht_scores[name] = score
+
     return frucht_scores
 
 def save_highscore(filename, name, score):
@@ -206,10 +218,11 @@ def save_highscore(filename, name, score):
     if frucht_scores.get(name, 0) < score:
         frucht_scores[name] = score
         with open(filename, "w") as f:
-            f.writelines(f"{n} {s}\n" for n, s in sorted(frucht_scores.items(), key=lambda x: x[1], reverse=True))
+            for n, s in sorted(frucht_scores.items(), key=lambda x: x[1], reverse=True):
+                f.write(f"{n} {s}\n")
     else:
-        return  
-
+        return
+      
 def get_best_overall(filename):
     frucht_scores = load_highscores(filename)
 
@@ -222,8 +235,8 @@ def get_best_overall(filename):
     return bester_name, bester_score
 
 frucht_score = 0
-load_highscores("highscore.txt")
-bester_name, highscore = get_best_overall("highscore.txt")
+load_highscores(highscore_datei)
+bester_name, highscore = get_best_overall(highscore_datei)
 neuer_rekord = False
 
 # Hauptschleife
@@ -302,7 +315,7 @@ while Spiel:
             draw_text("von " + str(bester_name), font, Gold, mitte_x + 100, 500)
         draw_text("Score:" + str(frucht_score), font, weiß, mitte_x - 500, 400)
         if not gespeichert:
-            save_highscore("highscore.txt", name, frucht_score)
+            save_highscore(highscore_datei, name, frucht_score)
             gespeichert = True
         bildschirm.blit(text_surface_GO, text_rect_GO)
 
