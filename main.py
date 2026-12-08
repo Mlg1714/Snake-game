@@ -36,6 +36,7 @@ Ein_pic = pygame.image.load(os.path.join(Bilder_ordner, "einfach.png")).convert_
 Fort_Pic = pygame.image.load(os.path.join(Bilder_ordner, "fortgeschritten.png")).convert_alpha()
 Schw_Pic = pygame.image.load(os.path.join(Bilder_ordner, "schwer.png")).convert_alpha()
 Wei_pic = pygame.image.load(os.path.join(Bilder_ordner, "weiter.png")).convert_alpha()
+Pau_Pic = pygame.image.load(os.path.join(Bilder_ordner, "pause.png")).convert_alpha()
 
 # Sounds
 essen = pygame.mixer.Sound(os.path.join(Sounds_ordner, "essen.wav"))
@@ -77,7 +78,7 @@ lautstärke_slider = Slider(
     hoehe= 30,        
     min_wert= 0,
     max_wert= 100,
-    startwert= 100     
+    startwert= 10     
 )
 
 # Mitte des Bildschirms berechnen
@@ -99,16 +100,21 @@ Fortgeschritten_button = Buttons.Button(button_x, 500, Fort_Pic, 1.5)
 Schwer_button = Buttons.Button(button_x, 700, Schw_Pic, 1.5)
 Weiter_button = Buttons.Button(640 - button_width // 2, 660, Wei_pic, 1.5)
 zurück_button_settings = Buttons.Button(button_x, 900, zurück, 1.5)
+pause_einstellungen_button = Buttons.Button(button_x // 2, 500 ,einstellungen_button_pic, 1.5)
+pause_Weiter_button = Buttons.Button(button_x // 2, 300, Wei_pic, 1.5)
+pause_zurück_button = Buttons.Button(button_x // 2, 700, zurück, 1.5)
+pause_Pic = Buttons.Button(350, 70, Pau_Pic, 0.125)
 
 # Farbe
-blau = (30, 30, 150) #Blau
-rot =  (255, 0, 0, 255) # Rot
-hell = (120, 168, 60) #Helleresgrün
-dunkel = (112, 156, 54) # Dunkelgrün
-weiß = (255, 255, 255)  # Weiß
+blau = (30, 30, 150) 
+rot =  (255, 0, 0, 255) 
+hell = (120, 168, 60)
+dunkel = (112, 156, 54) 
+weiß = (255, 255, 255) 
 Schwarz = (0, 0, 0, 255)
+Gold = (255, 215, 0, 255) 
 
-kleiner_font = pygame.font.SysFont("arialblack", 30)
+kleiner_font = pygame.font.SysFont("arialblack", 50)
 font = pygame.font.SysFont("arialblack", 80)  # Schriftart und Größe
 def draw_text(text, font, farbe, x, y):
     text_surface = font.render(text, True, farbe)  
@@ -129,14 +135,15 @@ text_rect_ST = text_surface_ST.get_rect(center=(mitte_x, 100))
 text_surface_GM = font.render("Game Modes", True, (weiß))
 text_rect_GM = text_surface_GM.get_rect(center=(mitte_x, 100))
 
-# Gameover text
 text_surface_GO = font.render("Game Over", True, (rot))
 text_rect_GO = text_surface_GO.get_rect(center=(mitte_x, 90))
 
+
 # Spielzustände
-main_menu = "main"
+main_menu = "Name"
 Pause = True
 Spiel = True
+gespeichert = False
 
 # Spielfeld
 zellgroesse = 40
@@ -160,6 +167,8 @@ kopf_y = feld_y + mitte_zeile * zellgroesse
 start_x = feld_x + mitte_spalte * zellgroesse
 start_y = feld_y + mitte_zeile * zellgroesse
 
+name = ""
+
 # Alle 3 segmente
 schlange = [
     (start_x, start_y),
@@ -178,7 +187,17 @@ def neue_frucht_position():
             return pos_x, pos_y
 frucht_x, frucht_y = neue_frucht_position()
 
+gespeichert = False
 highscore = 0
+highscore_name = ""
+
+if os.path.exists("highscore.txt"):
+    with open("highscore.txt", "r", encoding="utf-8") as datei:
+        zeile = datei.readline().strip()
+    if zeile != "":
+        teile = zeile.split(";")
+        highscore_name = teile[0]
+        highscore = int(teile[1])
 frucht_score = 0
 
 # Hauptschleife
@@ -189,7 +208,10 @@ while Spiel:
     bildschirm.fill(Schwarz)
 
     # Menüs
-    if main_menu == "main": 
+    if main_menu == "Name": 
+        draw_text("Snakegame", font, weiß, mitte_x - 300, 100)
+        draw_text("Gib deinen Namen ein: " + name, kleiner_font, weiß, mitte_x - 900, 400)
+    elif main_menu == "main": 
         bildschirm.blit(text_surface_ST, text_rect_ST)
         if start_button.draw(bildschirm, events):
             sound_abspielen(start)
@@ -230,15 +252,25 @@ while Spiel:
     elif main_menu == "Pause":
         bildschirm.blit(text_surface_Pa, text_rect_Pa)
         Richtung = "Stop"
-        if zurück_button.draw(bildschirm, events):
+        if pause_zurück_button.draw(bildschirm, events):
             main_menu = "main"
-        if Weiter_button.draw(bildschirm, events):
+        if pause_Weiter_button.draw(bildschirm, events):
             main_menu = "game"
+        if pause_einstellungen_button.draw(bildschirm, events):
+            main_menu = "settings"
+        if highscore > 0:
+            draw_text("High Score: " + str(highscore), font, Gold, mitte_x + 100, 300)
+        draw_text("Score:" + str(frucht_score), font, weiß, mitte_x + 100, 600)
         
     elif main_menu == "Game_Over":
-        highscore = max(highscore, frucht_score)
-        draw_text(str(highscore), font, weiß, mitte_x, 500)
+        if frucht_score > highscore:
+            highscore = frucht_score
+            with open("highscore.txt", "w", encoding="utf-8") as datei:
+                datei.write(name + ";" + str(highscore) + "\n")
         bildschirm.blit(text_surface_GO, text_rect_GO)
+        draw_text("High Score: " + str(highscore), font, Gold, mitte_x - 250, 300)
+        draw_text("Score:" + str(frucht_score), font, weiß, mitte_x - 250, 400)
+
         if neues_spiel_button.draw(bildschirm, events):
             sound_abspielen(start)
             main_menu = "game"
@@ -266,6 +298,10 @@ while Spiel:
         elif Mute_Status == True and mute_button.draw(Game, events):
             Mute_Status = False
             pygame.mixer.music.unpause()
+
+        if pause_Pic.draw(Game, events):
+            main_menu = "Pause"
+            Richtung = "Stop"
         bildschirm.blit(Game, (0, 0))
 
         # Spiefeld
@@ -345,7 +381,7 @@ while Spiel:
             (start_x - zellgroesse * 2, start_y)]
             Richtung = "Stop"
 
-        draw_text(str(frucht_score),font ,weiß,930, 40)
+        draw_text("Score:" + str(frucht_score), font , weiß, mitte_x - 200, 40)
 
     # Events abfragen (z.B. Fenster schließen)  
     for event in events:
@@ -356,16 +392,25 @@ while Spiel:
         if event.type == Musik_ende:
             next_song()
         if event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_ESCAPE and main_menu == "game":
-                main_menu = "Pause"
-            if event.key == pygame.K_RIGHT and letzte_bewegungsrichtung != "Links":
-                Richtung = "Rechts"
-            if event.key == pygame.K_LEFT and letzte_bewegungsrichtung != "Rechts" and letzte_bewegungsrichtung != "Stop":
-                Richtung = "Links"
-            if event.key == pygame.K_UP and letzte_bewegungsrichtung != "Unten":
-                Richtung = "Oben"
-            if event.key == pygame.K_DOWN and letzte_bewegungsrichtung != "Oben":
-                Richtung = "Unten"
+            if main_menu == "Name":
+                if event.key == pygame.K_RETURN:
+                    if name.strip() != "":
+                        main_menu = "main"  
+                elif event.key == pygame.K_BACKSPACE:
+                    name = name[:-1]
+                elif event.unicode.isalpha() and len(name) < 12:
+                    name += event.unicode
+            elif main_menu == "game":
+                if event.key == pygame.K_ESCAPE and main_menu == "game":
+                    main_menu = "Pause"
+                if event.key == pygame.K_RIGHT and letzte_bewegungsrichtung != "Links":
+                    Richtung = "Rechts"
+                if event.key == pygame.K_LEFT and letzte_bewegungsrichtung != "Rechts" and letzte_bewegungsrichtung != "Stop":
+                    Richtung = "Links"
+                if event.key == pygame.K_UP and letzte_bewegungsrichtung != "Unten":
+                    Richtung = "Oben"
+                if event.key == pygame.K_DOWN and letzte_bewegungsrichtung != "Oben":
+                    Richtung = "Unten"
         if event.type == pygame.QUIT:
             Spiel = False
 
