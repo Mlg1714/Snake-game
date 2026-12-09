@@ -6,6 +6,7 @@ import pygame
 
 import Buttons
 from Slider import Slider
+import json, threading, urllib.request, urllib.parse
 
 pygame.init()
 pygame.mixer.init()
@@ -145,6 +146,21 @@ text_rect_GM = text_surface_GM.get_rect(center=(mitte_x, 100))
 text_surface_GO = font.render("Game Over", True, (rot))
 text_rect_GO = text_surface_GO.get_rect(center=(mitte_x, 90))
 
+# Bestenliste
+def knopf_bild(text, breite, hoehe):
+    bild = pygame.Surface((breite, hoehe), pygame.SRCALPHA)
+    pygame.draw.rect(bild, (138, 143, 154), (0, 0, breite, hoehe), border_radius=16)
+    pygame.draw.rect(bild, (43, 47, 56), (4, 4, breite - 8, hoehe - 8), border_radius=13)
+    t = knopf_font.render(text, True, weiß)
+    bild.blit(t, t.get_rect(center=(breite // 2, hoehe // 2)))
+    return bild
+
+knopf_font = pygame.font.SysFont("arialblack", 34)
+bestenliste_button = Buttons.Button(screen_info.current_w - 360, 40, knopf_bild("Bestenliste", 320, 90), 1)
+zurück_button_bestenliste = Buttons.Button(button_x, 900, zurück, 1.5)
+text_surface_BL = font.render("Bestenliste", True, (weiß))
+text_rect_BL = text_surface_BL.get_rect(center=(mitte_x, 100))
+bestenliste_daten = []
 
 # Spielzustände
 main_menu = "Name"
@@ -197,45 +213,62 @@ frucht_x, frucht_y = neue_frucht_position()
 
 
 
-def load_highscores(filename):
-    frucht_scores = {}
+DB = "https://snake-9eb93-default-rtdb.europe-west1.firebasedatabase.app"
 
+def online_laden():
+    try:
+        with urllib.request.urlopen(DB + "/scores.json", timeout=3) as r:
+            daten = json.loads(r.read().decode()) or {}
+        return {n: int(s) for n, s in daten.items() if isinstance(s, (int, float))}
+    except Exception:
+        return {}
+
+def online_senden(name, score):
+    def senden():
+        try:
+            url = DB + "/scores/" + urllib.parse.quote(name) + ".json"
+            req = urllib.request.Request(url, data=json.dumps(score).encode(), method="PUT")
+            urllib.request.urlopen(req, timeout=3)
+        except Exception:
+            pass
+    threading.Thread(target=senden, daemon=True).start()
+
+def lade_lokal(filename):
+    frucht_scores = {}
     if not os.path.exists(filename):
         with open(filename, "w") as f:
             pass
-
     with open(filename, "r") as f:
         for line in f:
             parts = line.strip().split()
             if len(parts) == 2:
-                name, score = parts[0], int(parts[1])
-                frucht_scores[name] = score
+                frucht_scores[parts[0]] = int(parts[1])
+    return frucht_scores
 
+def load_highscores(filename):
+    frucht_scores = lade_lokal(filename)
+    for n, s in online_laden().items():
+        if s > frucht_scores.get(n, 0):
+            frucht_scores[n] = s
     return frucht_scores
 
 def save_highscore(filename, name, score):
-    frucht_scores = load_highscores(filename)
+    frucht_scores = lade_lokal(filename)
     if frucht_scores.get(name, 0) < score:
         frucht_scores[name] = score
         with open(filename, "w") as f:
             for n, s in sorted(frucht_scores.items(), key=lambda x: x[1], reverse=True):
                 f.write(f"{n} {s}\n")
-    else:
-        return
-      
+        online_senden(name, score)
+
 def get_best_overall(filename):
     frucht_scores = load_highscores(filename)
-
     if not frucht_scores:
         return None, 0
-
     bester_name = max(frucht_scores, key=frucht_scores.get)
-    bester_score = frucht_scores[bester_name]
-
-    return bester_name, bester_score
+    return bester_name, frucht_scores[bester_name]
 
 frucht_score = 0
-load_highscores(highscore_datei)
 bester_name, highscore = get_best_overall(highscore_datei)
 neuer_rekord = False
 
@@ -270,6 +303,9 @@ while Spiel:
             main_menu = "settings"
         if beenden_button.draw(bildschirm, events):
             Spiel = False
+        if bestenliste_button.draw(bildschirm, events):
+            bestenliste_daten = sorted(load_highscores(highscore_datei).items(), key=lambda x: x[1], reverse=True)
+            main_menu = "Bestenliste"
 
     elif main_menu == "settings":
         pygame.draw.line(bildschirm, weiß, (mitte_x - 650, 200), (mitte_x + 650, 200), 10)
@@ -290,6 +326,27 @@ while Spiel:
         if Schwer_button.draw(bildschirm, events):
             bewegungs_verzoegern = 4
             main_menu = "game"
+            
+    elif main_menu == "Bestenliste":
+        bildschirm.blit(text_surface_BL, text_rect_BL)
+        if not bestenliste_daten:
+            draw_text("Noch keine Einträge", kleiner_font, weiß, mitte_x - 250, 450)
+        for i, (n, s) in enumerate(bestenliste_daten[:10]):
+            if i == 0:
+                farbe = Gold
+            elif n == name:
+                farbe = (143, 209, 79)
+            else:
+                farbe = weiß
+            platz = kleiner_font.render(f"{i + 1}.", True, farbe)
+            n_surf = kleiner_font.render(n, True, farbe)
+            s_surf = kleiner_font.render(str(s), True, farbe)
+            y = 220 + i * 62
+            bildschirm.blit(platz, (mitte_x - 500 - platz.get_width(), y))
+            bildschirm.blit(n_surf, (mitte_x - 460, y))
+            bildschirm.blit(s_surf, (mitte_x + 500 - s_surf.get_width(), y))
+        if zurück_button_bestenliste.draw(bildschirm, events):
+            main_menu = "main"
 
     elif main_menu == "Pause":
         bildschirm.blit(text_surface_Pa, text_rect_Pa)
